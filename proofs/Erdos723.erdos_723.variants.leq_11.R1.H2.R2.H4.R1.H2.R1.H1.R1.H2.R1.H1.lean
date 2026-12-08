@@ -38,17 +38,15 @@ private lemma cut_bound (L : Rows → Finset Point) (i : Fin 3)
   have whole : (univ \ S).card + S.card = 19 := by
     simpa using card_sdiff_add_card_eq_card (subset_univ S)
   have lower : 90 ≤ S.card * (univ \ S).card := by
-    have hval : S.card = 9 ∨ S.card = 10 := by omega
-    rcases hval with h|h <;> rw [h] at whole ⊢ <;>
-      have : (univ \ S).card = _ := Nat.eq_sub_of_add_eq whole <;> omega
+    obtain h | h : S.card = 9 ∨ S.card = 10 := by omega
+    all_goals rw [h] at whole ⊢; omega
   have upper : S.card * (univ \ S).card ≤ ∑ l, cross (L l) S := by
     let R (l : Rows) := ((L l ∩ S) ×ˢ (L l \ S))
     have hc : S ×ˢ (univ \ S) ⊆ univ.biUnion R := by
       rintro ⟨p,q⟩ hpq
-      obtain ⟨hp,hq⟩ := mem_product.mp hpq
-      have hqn := (mem_sdiff.mp hq).2
-      obtain ⟨l,hl,hl'⟩ := cover p q (by rintro rfl; exact hqn hp)
-      exact mem_biUnion.mpr ⟨l,mem_univ _,mem_product.mpr ⟨mem_inter.mpr ⟨hl,hp⟩,mem_sdiff.mpr ⟨hl',hqn⟩⟩⟩
+      simp only [mem_product, mem_sdiff, mem_univ, true_and] at hpq
+      obtain ⟨l,hl,hl'⟩ := cover p q (fun eq => hpq.2 (eq ▸ hpq.1))
+      exact mem_biUnion.mpr ⟨l, mem_univ _, by simp [R,hl,hl',hpq.1,hpq.2]⟩
     simpa [R,cross,card_product] using (card_le_card hc).trans card_biUnion_le
   have aa : ∑ a : Fin 6, cross (L (.inl a)) S ≤ 14 := by
     refine (sum_le_sum (g := allowance i) ?_).trans (small_total i)
@@ -92,19 +90,16 @@ theorem OMA.solution : OMA.R_Erdos723_erdos_723_variants_leq_11_R1_H2_R2_H4_R1_H
     let x := e.symm a
     let y := e.symm b
     have hxy : x ≠ y := fun h => hab (e.symm.injective h)
+    have both {w : Point} (hw : w ∈ L (.inl a) ∩ L (.inl b)) :
+        M (.inl x) (.inl w) = true ∧ M (.inl y) (.inl w) = true :=
+      ⟨(mem_filter.mp (mem_inter.mp hw).1).2, (mem_filter.mp (mem_inter.mp hw).2).2⟩
     have hsize : (L (.inl a) ∩ L (.inl b)).card ≤ 1 := by
-      apply card_le_one.mpr
-      intro p hp q hq
-      have mem (w : Point) (hw : w ∈ L (.inl a) ∩ L (.inl b)) :
-          M (.inl x) (.inl w) = true ∧ M (.inl y) (.inl w) = true :=
-        ⟨(mem_filter.mp (mem_inter.mp hw).1).2,(mem_filter.mp (mem_inter.mp hw).2).2⟩
-      have hh := linePair (.inl x) (.inl y) (by simpa using hxy)
-      exact Sum.inl.inj (hh.unique (mem p hp) (mem q hq))
+      exact card_le_one.mpr fun p hp q hq => Sum.inl.inj
+        ((linePair (.inl x) (.inl y) (by simpa using hxy)).unique (both hp) (both hq))
     by_cases hn : (L (.inl a) ∩ L (.inl b)).Nonempty
     · obtain ⟨p,hp⟩ := hn
-      have hx : x ∈ C p := mem_filter.mpr ⟨mem_univ _, (mem_filter.mp (mem_inter.mp hp).1).2⟩
-      have hy : y ∈ C p := mem_filter.mpr ⟨mem_univ _, (mem_filter.mp (mem_inter.mp hp).2).2⟩
-      have sub : ({x,y} : Finset (Fin 6)) ⊆ C p := insert_subset hx (singleton_subset_iff.mpr hy)
+      have sub : ({x,y} : Finset (Fin 6)) ⊆ C p := by
+        simpa [Finset.insert_subset_iff, Finset.singleton_subset_iff, C] using both hp
       have hpC : C p = {x,y} := (eq_of_subset_of_card_le sub (by simpa [hxy] using two p)).symm
       have memF : C p ∈ (univ.filter fun p : Point => 2 ≤ (C p).card).image C :=
         mem_image_of_mem _ (mem_filter.mpr ⟨mem_univ _,by simp [hpC,hxy]⟩)
@@ -118,6 +113,4 @@ theorem OMA.solution : OMA.R_Erdos723_erdos_723_variants_leq_11_R1_H2_R2_H4_R1_H
     · simp [not_nonempty_iff_eq_empty.mp hn]
   · intro p q hpq
     obtain ⟨l,hl,_⟩ := pointPair (.inl p) (.inl q) (by simpa using hpq)
-    refine ⟨r.symm l, ?_, ?_⟩ <;> simp only [L,L₀,Equiv.apply_symm_apply,mem_filter,mem_univ,true_and]
-    · exact hl.1
-    · exact hl.2
+    exact ⟨r.symm l, by simpa [L,L₀] using hl.1, by simpa [L,L₀] using hl.2⟩
